@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room Monitor</title>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+  body { font-family: sans-serif; max-width: 700px; margin: auto; padding: 16px; }
+  .cards { display: flex; gap: 12px; }
+  .card { flex: 1; border: 1px solid #ccc; border-radius: 8px; padding: 12px; }
+  .big { font-size: 2rem; }
+  input, button { padding: 8px; }
+</style>
+</head>
+<body>
+<h1>Room Monitor</h1>
+<p><input id="topic" placeholder="MQTT topic" size="30"> <button id="go">Connect</button></p>
+<p id="status">Not connected</p>
+<div class="cards">
+  <div class="card">Temperature<div class="big" id="temp">--</div></div>
+  <div class="card">Humidity<div class="big" id="hum">--</div></div>
+</div>
+<p id="updated"></p>
+<canvas id="chart"></canvas>
+<script>
+const $ = id => document.getElementById(id);
+const readings = new Map();
+let client;
+const chart = new Chart($('chart'), {
+  type: 'line',
+  data: { labels: [], datasets: [
+    { label: 'Temperature (C)', data: [] },
+    { label: 'Humidity (%)', data: [] } ] }
+});
+
+function show(r) {
+  if (r.seq === 1) readings.clear();          // device restarted
+  readings.set(r.seq, r);
+  const list = [...readings.values()].sort((a, b) => a.seq - b.seq).slice(-50);
+  const last = list[list.length - 1];
+  $('temp').textContent = last.temp + ' C';
+  $('hum').textContent = last.hum + ' %';
+  $('updated').textContent = 'Last message: ' + new Date().toLocaleTimeString();
+  chart.data.labels = list.map(x => '#' + x.seq);
+  chart.data.datasets[0].data = list.map(x => x.temp);
+  chart.data.datasets[1].data = list.map(x => x.hum);
+  chart.update();
+}
+
+$('go').onclick = () => {
+  const topic = $('topic').value.trim();
+  if (!topic) return;
+  if (client) client.end(true);
+  readings.clear();
+  $('status').textContent = 'Connecting...';
+  client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
+  client.on('connect', () => { client.subscribe(topic); $('status').textContent = 'Connected'; });
+  client.on('reconnect', () => $('status').textContent = 'Reconnecting...');
+  client.on('message', (t, payload) => {
+    try {
+      const r = JSON.parse(payload.toString());
+      if ([r.seq, r.temp, r.hum].every(Number.isFinite)) show(r);
+    } catch (e) { /* ignore bad messages */ }
+  });
+};
+</script>
+</body>
+</html>

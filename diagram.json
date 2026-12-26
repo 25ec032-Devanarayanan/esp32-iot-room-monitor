@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "author": "task04",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-dht22", "id": "dht", "top": -20, "left": 160, "attrs": {} },
+    { "type": "wokwi-slide-switch", "id": "sw", "top": 160, "left": 160, "attrs": {} }
+  ],
+  "connections": [
+    ["esp:TX", "$serialMonitor:RX", "", []],
+    ["esp:RX", "$serialMonitor:TX", "", []],
+    ["dht:VCC", "esp:3V3", "red", []],
+    ["dht:GND", "esp:GND.2", "black", []],
+    ["dht:SDA", "esp:15", "green", []],
+    ["sw:2", "esp:4", "blue", []],
+    ["sw:3", "esp:GND.3", "black", []]
+  ],
+  "dependencies": {}
+}
